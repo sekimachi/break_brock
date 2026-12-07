@@ -13,15 +13,14 @@ body {
   text-align: center;
   font-family: sans-serif;
 }
-
 canvas {
   display: block;
-  width: min(95vw, 800px);
+  width: min(95vw, 900px);
   height: auto;
   margin: 15px auto;
   border: 2px solid #555;
+  cursor: crosshair;
 }
-
 button {
   padding: 10px 25px;
   cursor: pointer;
@@ -32,31 +31,28 @@ button {
 
 <h2>IMAGE BREAKOUT</h2>
 <button onclick="resetGame()">リスタート</button>
-<canvas id="game" width="800" height="600"></canvas>
+<canvas id="game"></canvas>
 <p id="status">画像を読み込み中...</p>
 
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
-
 const image = new Image();
-image.src = "./background.png";
 
-const W = 800;
-const H = 600;
-
-let paddle, ball, bricks = [];
+let W, H, imageH;
+let paddle, ball;
+let bricks = [];
 let gameOver = false;
 let cleared = false;
 let ready = false;
 
-const rows = 12;
-const cols = 16;
-const bw = W / cols;
-const bh = H / rows;
+const rows = 6;
+const cols = 18;
 
 function createBricks() {
   bricks = [];
+  const bw = W / cols;
+  const bh = imageH / rows;
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -73,15 +69,15 @@ function createBricks() {
 
 function resetBall() {
   paddle = {
-    x: 340,
-    y: 565,
-    w: 120,
+    x: W / 2 - W * 0.075,
+    y: H - 35,
+    w: W * 0.15,
     h: 12
   };
 
   ball = {
-    x: 400,
-    y: 400,
+    x: W / 2,
+    y: H * 0.72,
     dx: 9,
     dy: -9,
     r: 8
@@ -106,7 +102,10 @@ canvas.addEventListener("mousemove", e => {
   const rect = canvas.getBoundingClientRect();
   const x = (e.clientX - rect.left) * W / rect.width;
 
-  paddle.x = Math.max(0, Math.min(W - paddle.w, x - paddle.w / 2));
+  paddle.x = Math.max(
+    0,
+    Math.min(W - paddle.w, x - paddle.w / 2)
+  );
 });
 
 canvas.addEventListener("click", () => {
@@ -119,14 +118,16 @@ function update() {
   ball.x += ball.dx;
   ball.y += ball.dy;
 
-  // 左右ループ
+  // 左右の端をつなぐ
   if (ball.x < -ball.r) ball.x = W + ball.r;
   if (ball.x > W + ball.r) ball.x = -ball.r;
 
-  // 上の壁
-  if (ball.y < ball.r) ball.dy = Math.abs(ball.dy);
+  // 上端で反射
+  if (ball.y < ball.r) {
+    ball.dy = Math.abs(ball.dy);
+  }
 
-  // バー
+  // パドルとの衝突
   if (
     ball.dy > 0 &&
     ball.y + ball.r >= paddle.y &&
@@ -135,11 +136,12 @@ function update() {
     ball.x <= paddle.x + paddle.w
   ) {
     ball.dy = -Math.abs(ball.dy);
-    ball.dx = ((ball.x - paddle.x - paddle.w / 2) /
+    ball.dx =
+      ((ball.x - paddle.x - paddle.w / 2) /
       (paddle.w / 2)) * 9;
   }
 
-  // ブロック
+  // ブロックとの衝突
   for (const b of bricks) {
     if (!b.alive) continue;
 
@@ -156,12 +158,17 @@ function update() {
   }
 
   if (ball.y > H) gameOver = true;
-  if (bricks.every(b => !b.alive)) cleared = true;
+
+  if (bricks.every(b => !b.alive)) {
+    cleared = true;
+  }
 }
 
 function draw() {
-  // 背景画像
-  ctx.drawImage(image, 0, 0, W, H);
+  ctx.clearRect(0, 0, W, H);
+
+  // 画像を上半分に表示
+  ctx.drawImage(image, 0, 0, W, imageH);
 
   // ブロック
   let remaining = 0;
@@ -179,9 +186,18 @@ function draw() {
     ctx.strokeRect(b.x, b.y, b.w, b.h);
   }
 
-  // バー
+  // 画像と操作エリアの境界
+  ctx.strokeStyle = "#777";
+  ctx.beginPath();
+  ctx.moveTo(0, imageH);
+  ctx.lineTo(W, imageH);
+  ctx.stroke();
+
+  // パドル
   ctx.fillStyle = "white";
-  ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+  ctx.fillRect(
+    paddle.x, paddle.y, paddle.w, paddle.h
+  );
 
   // ボール
   ctx.beginPath();
@@ -192,7 +208,7 @@ function draw() {
   // 残りブロック
   ctx.fillStyle = "white";
   ctx.font = "18px sans-serif";
-  ctx.fillText("残り: " + remaining, 15, 25);
+  ctx.fillText("残り: " + remaining, 15, imageH + 25);
 
   // 終了表示
   if (gameOver || cleared) {
@@ -202,7 +218,10 @@ function draw() {
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
     ctx.font = "36px sans-serif";
-    ctx.fillText(cleared ? "CLEAR!" : "GAME OVER", W / 2, H / 2);
+    ctx.fillText(
+      cleared ? "CLEAR!" : "GAME OVER",
+      W / 2, H / 2
+    );
 
     if (gameOver) {
       ctx.font = "20px sans-serif";
@@ -214,8 +233,7 @@ function draw() {
 
   document.getElementById("status").textContent =
     cleared ? "クリア！" :
-    gameOver ? "クリックで途中から再開" :
-    "プレイ中";
+    gameOver ? "クリックで途中から再開" : "プレイ中";
 }
 
 function loop() {
@@ -223,14 +241,24 @@ function loop() {
     update();
     draw();
   }
-
   requestAnimationFrame(loop);
 }
 
 image.onload = () => {
+  // 画像の縦横比を維持し、最大幅900pxに縮小
+  const scale = Math.min(900 / image.naturalWidth, 1);
+
+  W = Math.round(image.naturalWidth * scale);
+  imageH = Math.round(image.naturalHeight * scale);
+
+  // 画像エリアを画面の上半分にする
+  H = imageH * 2;
+
+  canvas.width = W;
+  canvas.height = H;
+
   ready = true;
   resetGame();
-  document.getElementById("status").textContent = "プレイ中";
 };
 
 image.onerror = () => {
@@ -238,8 +266,9 @@ image.onerror = () => {
     "画像エラー：background.png が見つかりません";
 };
 
+image.src = "./background.png";
+
 loop();
 </script>
-
 </body>
 </html>
