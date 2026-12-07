@@ -3,9 +3,12 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Image Breakout</title>
+
 <style>
 * { box-sizing: border-box; }
+
 body {
   margin: 0;
   background: #151923;
@@ -13,41 +16,60 @@ body {
   text-align: center;
   font-family: sans-serif;
 }
+
 canvas {
   display: block;
   margin: 15px auto;
   max-width: 95vw;
   border: 2px solid #555;
 }
-button { padding: 10px 25px; }
+
+button {
+  padding: 10px 25px;
+  margin: 5px;
+  cursor: pointer;
+}
 </style>
 </head>
+
 <body>
 
 <h2>IMAGE BREAKOUT</h2>
+
 <button onclick="resetGame()">リスタート</button>
+
 <canvas id="game" width="800" height="600"></canvas>
-<p id="status"></p>
+
+<p id="status">マウスでバーを操作してください</p>
 
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
-const W = 800, H = 600;
 
+const W = 800;
+const H = 600;
+
+// 背景画像
 const image = new Image();
-image.src = "background.jpg";
+image.src = "background.png";
 
-let paddle = { x: 340, y: 565, w: 120, h: 12 };
+let paddle;
 let ball;
 let bricks = [];
+
 let gameOver = false;
 let cleared = false;
 
-const rows = 6, cols = 10;
-const bw = 76, bh = 25, gap = 5;
+const rows = 6;
+const cols = 10;
+const bw = 76;
+const bh = 25;
+const gap = 5;
 
+// ブロック作成
 function createBricks() {
   bricks = [];
+
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       bricks.push({
@@ -59,20 +81,58 @@ function createBricks() {
   }
 }
 
-function resetGame() {
-  paddle.x = 340;
-  ball = { x: 400, y: 400, dx: 7, dy: -7, r: 8 };
-  gameOver = false;
-  cleared = false;
-  createBricks();
+// ボールとバーの初期化
+function resetBall() {
+  paddle = {
+    x: 340,
+    y: 565,
+    w: 120,
+    h: 12
+  };
+
+  ball = {
+    x: 400,
+    y: 400,
+    dx: 7,
+    dy: -7,
+    r: 8
+  };
 }
 
+// 完全リスタート
+function resetGame() {
+  resetBall();
+  createBricks();
+  gameOver = false;
+  cleared = false;
+}
+
+// 途中から再開
+function continueGame() {
+  resetBall();
+  gameOver = false;
+}
+
+// マウス操作
 canvas.addEventListener("mousemove", e => {
   const rect = canvas.getBoundingClientRect();
+
   const x = (e.clientX - rect.left) * W / rect.width;
-  paddle.x = Math.max(0, Math.min(W - paddle.w, x - paddle.w / 2));
+
+  paddle.x = Math.max(
+    0,
+    Math.min(W - paddle.w, x - paddle.w / 2)
+  );
 });
 
+// クリックで再開
+canvas.addEventListener("click", () => {
+  if (gameOver) {
+    continueGame();
+  }
+});
+
+// ゲーム更新
 function update() {
   if (gameOver || cleared) return;
 
@@ -80,11 +140,18 @@ function update() {
   ball.y += ball.dy;
 
   // 左右の壁をループ
-  if (ball.x < -ball.r) ball.x = W + ball.r;
-  if (ball.x > W + ball.r) ball.x = -ball.r;
+  if (ball.x < -ball.r) {
+    ball.x = W + ball.r;
+  }
+
+  if (ball.x > W + ball.r) {
+    ball.x = -ball.r;
+  }
 
   // 上の壁
-  if (ball.y < ball.r) ball.dy *= -1;
+  if (ball.y < ball.r) {
+    ball.dy = Math.abs(ball.dy);
+  }
 
   // バー
   if (
@@ -95,13 +162,15 @@ function update() {
     ball.x <= paddle.x + paddle.w
   ) {
     ball.dy = -Math.abs(ball.dy);
-    ball.dx = ((ball.x - paddle.x - paddle.w / 2) /
+
+    ball.dx =
+      ((ball.x - paddle.x - paddle.w / 2) /
       (paddle.w / 2)) * 7;
   }
 
   // ブロック
-  bricks.forEach(b => {
-    if (!b.alive) return;
+  for (const b of bricks) {
+    if (!b.alive) continue;
 
     if (
       ball.x + ball.r > b.x &&
@@ -111,14 +180,24 @@ function update() {
     ) {
       b.alive = false;
       ball.dy *= -1;
+      break;
     }
-  });
+  }
 
-  if (ball.y > H) gameOver = true;
-  if (bricks.every(b => !b.alive)) cleared = true;
+  // ボール落下
+  if (ball.y > H) {
+    gameOver = true;
+  }
+
+  // 全ブロック破壊
+  if (bricks.every(b => !b.alive)) {
+    cleared = true;
+  }
 }
 
+// 描画
 function draw() {
+
   // 背景画像
   if (image.complete && image.naturalWidth > 0) {
     ctx.drawImage(image, 0, 0, W, H);
@@ -133,18 +212,27 @@ function draw() {
 
   // ブロック
   let remaining = 0;
-  bricks.forEach(b => {
-    if (!b.alive) return;
+
+  for (const b of bricks) {
+    if (!b.alive) continue;
+
     remaining++;
+
     ctx.fillStyle = "#4e8cff";
     ctx.fillRect(b.x, b.y, bw, bh);
+
     ctx.strokeStyle = "#a9c9ff";
     ctx.strokeRect(b.x, b.y, bw, bh);
-  });
+  }
 
   // バー
   ctx.fillStyle = "white";
-  ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+  ctx.fillRect(
+    paddle.x,
+    paddle.y,
+    paddle.w,
+    paddle.h
+  );
 
   // ボール
   ctx.beginPath();
@@ -152,24 +240,45 @@ function draw() {
   ctx.fillStyle = "#ffdf55";
   ctx.fill();
 
+  // 残りブロック
   ctx.fillStyle = "white";
   ctx.font = "18px sans-serif";
-  ctx.fillText("残り: " + remaining, 15, 30);
+  ctx.fillText("残りブロック: " + remaining, 15, 30);
 
+  // ゲームオーバー・クリア
   if (gameOver || cleared) {
     ctx.fillStyle = "rgba(0,0,0,0.7)";
     ctx.fillRect(0, 0, W, H);
+
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
     ctx.font = "36px sans-serif";
-    ctx.fillText(cleared ? "CLEAR!" : "GAME OVER", W / 2, H / 2);
+
+    ctx.fillText(
+      cleared ? "CLEAR!" : "GAME OVER",
+      W / 2,
+      H / 2
+    );
+
+    if (gameOver) {
+      ctx.font = "20px sans-serif";
+      ctx.fillText(
+        "クリックで再開",
+        W / 2,
+        H / 2 + 45
+      );
+    }
+
     ctx.textAlign = "left";
   }
 
   document.getElementById("status").textContent =
-    cleared ? "クリア！" : gameOver ? "ゲームオーバー" : "プレイ中";
+    cleared ? "クリア！" :
+    gameOver ? "クリックで途中から再開" :
+    "プレイ中";
 }
 
+// メインループ
 function loop() {
   update();
   draw();
@@ -178,6 +287,7 @@ function loop() {
 
 resetGame();
 loop();
+
 </script>
 </body>
 </html>
